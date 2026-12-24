@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>C compiler</title>
+<style>
+:root{color-scheme:dark;--line:#ffffff26;--glass:#ffffff12}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;padding:20px;color:#f2f0ff;font:15px system-ui,sans-serif;background:linear-gradient(135deg,#120b38,#2a0f52 45%,#06324a) fixed}
+.orb{position:fixed;z-index:-1;width:45vmax;height:45vmax;border-radius:50%;filter:blur(70px);opacity:.5;animation:drift 16s ease-in-out infinite alternate}
+.a{background:#ff3d9a;top:-15vmax;left:-10vmax}.b{background:#19d3ff;bottom:-18vmax;right:-8vmax;animation-delay:-8s}
+@keyframes drift{to{transform:translate(8vw,7vh) scale(1.15)}}
+header{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+h1{margin:0 auto 0 0;font-size:clamp(26px,4vw,40px);background:linear-gradient(90deg,#ff8ac2,#b69cff,#62e6ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:18px;margin-top:18px}
+.glass{background:radial-gradient(420px at var(--x,50%) var(--y,-40%),#ffffff1c,transparent),var(--glass);border:1px solid var(--line);border-radius:18px;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);box-shadow:0 20px 50px #0006,inset 0 1px #ffffff30;padding:16px;min-width:0}
+h2{font-size:15px;margin:0 0 10px}
+button,select,input{font:inherit;color:inherit;border:1px solid var(--line);border-radius:10px;background:var(--glass);padding:9px 16px}
+option{background:#21104a}
+button{cursor:pointer;transition:transform .15s,box-shadow .15s}
+button:hover{transform:translateY(-2px);box-shadow:0 8px 24px #b14cff66}
+#run{background:linear-gradient(90deg,#e8327f,#7b4dff,#0891c4);border:0;font-weight:600}
+:focus-visible{outline:2px solid #62e6ff}
+.editor{display:flex;height:70vh;background:#0006;border-radius:12px;overflow:hidden}
+#nums,#src,pre{font:14px/22px ui-monospace,Consolas,monospace;margin:0;padding:12px}
+#nums{overflow:hidden;text-align:right;opacity:.4;white-space:pre}
+#src{flex:1;min-width:0;border:0;resize:none;background:none;color:inherit;white-space:pre;tab-size:4}
+pre{background:#0006;border-radius:12px;white-space:pre-wrap;overflow:auto}
+#out{height:44vh}
+form{display:flex;gap:8px;margin:10px 0}
+#in{flex:1;min-width:0}
+form.wait #in{border-color:#62e6ff;box-shadow:0 0 18px #62e6ff88}
+#js{max-height:30vh}
+.wide{grid-column:1/-1}.bar{display:flex;gap:8px;flex-wrap:wrap}#pos{flex:1;min-width:160px;accent-color:#ff8ac2}
+.viz{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:14px}
+#view{max-height:50vh;position:relative}#view div{padding:0 8px;min-height:22px}
+#view .on{background:linear-gradient(90deg,#e8327f99,#0891c455);border-radius:6px}
+.var{margin-bottom:10px}.cell{display:inline-block;min-width:44px;margin:3px;padding:6px 10px;text-align:center;border:1px solid var(--line);border-radius:10px;background:var(--glass);transition:background .4s,transform .4s}
+.cell.new{background:linear-gradient(135deg,#e8327f,#7b4dff);transform:scale(1.12)}
+@media(prefers-reduced-motion:reduce){.orb{animation:none}button{transition:none}}
+.editor,#out,#in,#view,#sofar,#js{background:#000;color:#d4d4d4;border:1px solid #333}
+#in,#out{font-family:Consolas,Menlo,monospace}
+#nums{color:#858585;opacity:1}
+.code{flex:1;min-width:0;position:relative;overflow:hidden}
+.code pre,.code textarea{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:12px;border:0;border-radius:0;background:none;font:14px/22px Consolas,Menlo,monospace;font-variant-ligatures:none;letter-spacing:0;white-space:pre;tab-size:4}
+.code pre{overflow:hidden}.code code{display:block;font:inherit}
+.code textarea{color:transparent;caret-color:#fff;overflow:auto;resize:none}
+.code textarea::selection{background:#264f7899}
+.c{color:#6a9955}.s{color:#ce9178}.n{color:#b5cea8}.t{color:#569cd6}.k{color:#c586c0}.f{color:#dcdcaa}.v{color:#9cdcfe}
+#view div{white-space:pre-wrap}#view .on{background:#264f78}
+body{background:#181818;color:#ccc}
+h1{background:none;color:#fff;font-size:22px;font-weight:600}
+h2{color:#ccc;font-weight:600}
+.glass{background:#1f1f1f;border:1px solid #2b2b2b;border-radius:8px;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
+.editor,pre,#in{border-radius:4px}
+button,select,input[type=range]{border-radius:4px}
+button,select,.cell{background:#313131;border:1px solid #3c3c3c;border-radius:4px}
+button:hover{transform:none;box-shadow:none;filter:brightness(1.25)}
+#run{background:#0078d4}option{background:#252526}
+.cell.new{background:#0e639c;transform:none}
+#pos{accent-color:#0078d4}
+:focus-visible,form.wait #in{outline:1px solid #0078d4}
+form.wait #in{border-color:#0078d4;box-shadow:none}
+.head{display:flex;gap:8px;align-items:center;margin:0 0 8px}.head h2,.head span{margin:0 auto 0 0}
+.head button{padding:3px 12px;font-size:13px}
+.code #src{color:transparent;-webkit-text-fill-color:transparent;caret-color:#fff;font:14px/22px Consolas,Menlo,monospace}
+body{background:radial-gradient(60vmax 45vmax at 0% 0%,#2b2a6b88,transparent 70%),radial-gradient(55vmax 45vmax at 100% 10%,#0b4f6c77,transparent 70%),radial-gradient(60vmax 50vmax at 60% 110%,#4a1d5e77,transparent 70%),#0d1017 fixed}
+.glass{background:#161a22e6;border-color:#ffffff1a;border-radius:12px;box-shadow:0 12px 32px #0007}
+h1{background:linear-gradient(90deg,#9cdcfe,#c586c0);-webkit-background-clip:text;background-clip:text;color:transparent}
+@media(min-width:900px){
+body{padding:12px 16px}
+main{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:12px;margin-top:12px}
+main>section:not(.wide){display:flex;flex-direction:column;height:calc(100vh - 80px);min-height:540px}
+.editor{flex:1;height:auto;min-height:0}
+#out{flex:1;height:auto;min-height:0}
+main>section>details[open]{overflow:auto;max-height:35%}
+}
+#view div{position:relative;padding-left:30px}
+#view .on::before{content:'➜';position:absolute;left:6px;color:#ff3b3b;font-weight:900;font-size:18px}
+.stack{display:inline-flex;flex-direction:column;gap:2px;margin:0 24px 12px 0;vertical-align:top}
+.slot{min-width:150px;padding:6px 10px;border:1px solid #555;border-radius:4px;background:#000;text-align:center;position:relative;margin-right:70px}
+.slot.used{background:#0e639c}
+.slot.mark::after{content:'⬅ top';position:absolute;left:calc(100% + 6px);color:#ff3b3b;font-weight:800;white-space:nowrap}
+.down{text-align:center;color:#ff3b3b;font-size:20px;line-height:20px;margin-right:70px}
+#view div{padding-left:64px}
+#view div::after{content:attr(data-line);position:absolute;left:24px;width:28px;text-align:right;color:#858585}
+#view .on::after{color:#ff3b3b;font-weight:800}
+body.green{background:radial-gradient(60vmax 45vmax at 0% 0%,#14803c99,transparent 70%),radial-gradient(55vmax 45vmax at 100% 10%,#0f766e88,transparent 70%),#06170e fixed}
+body.green .glass{background:#0d2417e6;border-color:#4ade8055}
+body.green #run{background:#15803d}
+body.green h1{background:#4ade80;-webkit-background-clip:text;background-clip:text}
+body.red{background:radial-gradient(60vmax 45vmax at 0% 0%,#b91c1c99,transparent 70%),radial-gradient(55vmax 45vmax at 100% 10%,#9f123988,transparent 70%),#1a0707 fixed}
+body.red .glass{background:#2a0d0de6;border-color:#f8717166}
+body.red #run{background:#b91c1c}
+body.red h1{background:#f87171;-webkit-background-clip:text;background-clip:text}
+#why{background:#450a0a;border:1px solid #f87171;border-radius:6px;padding:10px 12px;margin:0 0 10px;white-space:pre-wrap}
+.editor #nums,.editor .code pre,.editor .code #src,#term,#term #in{font-family:Consolas,Menlo,monospace;font-size:var(--fs,14px);line-height:calc(var(--fs,14px) * 1.6)}
+#form{display:block;margin:0}
+#term{height:44vh;overflow:auto;background:#000;color:#d4d4d4;border:1px solid #333;border-radius:4px;padding:12px;white-space:pre-wrap;cursor:text}
+#term #out{background:none;border:0;height:auto}
+#term #in{display:none;width:20ch;max-width:100%;padding:0;margin:0;border:0;outline:0;background:none;box-shadow:none;color:#fff;caret-color:#fff}
+#term:focus-within{border-color:#0078d4}
+form.wait #term #in{display:inline-block}
+@media(min-width:900px){#form{flex:1;min-height:0}#term{height:100%}}
+.head{flex-wrap:wrap}.head button svg{display:block}
+.head #run2{background:#0078d4;border-color:transparent;color:#fff;font-weight:600}
+body.green .head #run2{background:#15803d}body.red .head #run2{background:#b91c1c}
+</style>
+</head>
+<body>
+<header><h1>C Compiler Studio</h1><select id="ex" aria-label="Examples"></select><button id="run">Run code (Ctrl+Enter)</button></header>
+<main>
+<section class="glass"><div class="head"><h2>main.c</h2><button type="button" id="smaller" aria-label="Smaller text" title="Smaller text"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15.5 15.5 21 21M7 10h6"/></svg></button><button type="button" id="bigger" aria-label="Bigger text" title="Bigger text"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15.5 15.5 21 21M7 10h6M10 7v6"/></svg></button><button type="button" id="run2" title="Run code (Ctrl+Enter)">▶ Run</button><button data-copy="src">Copy</button><button data-paste="src">Paste</button></div><div class="editor"><div id="nums"></div><div class="code"><pre aria-hidden="true"><code id="hl"></code></pre><textarea id="src" spellcheck="false" wrap="off" aria-label="C source code"></textarea></div></div></section>
+<section class="glass"><h2>Terminal <span id="status" role="status"></span></h2><p id="why" role="alert" hidden></p>
+<div class="head"><span>Input and output</span><button data-copy="out">Copy</button><button data-paste="in">Paste</button><button type="button" id="eof">End input</button></div>
+<form id="form"><div id="term"><span id="out">Press Run code to start.</span><input id="in" aria-label="Program input" autocomplete="off" spellcheck="false"></div></form>
+<details><summary>Compiled JavaScript</summary><pre id="js"></pre></details></section>
+<section class="glass wide"><h2>How your code runs</h2>
+<div class="bar"><button id="back">Back</button><button id="play">Play</button><button id="next">Next step</button><input id="pos" type="range" min="0" value="0" aria-label="Step"></div>
+<p id="info" role="status">Run your code, then press Play.</p>
+<div class="viz"><pre id="view"></pre><div><div id="vars"></div><pre id="sofar"></pre></div></div></section>
+</main>
+<script>
+const TYPES=['int','char','float','double','void','long','short','signed','unsigned','const','static','struct'];
+const ESC={n:'\n',t:'\t',r:'\r',0:'\0'};
+const unq=s=>s.slice(1,-1).replace(/\\(.)/g,(_,c)=>c in ESC?ESC[c]:c);
+const isF=t=>t==='float'||t==='double';
+const decay=t=>t.a?{p:t.a}:t;
+const cells=t=>t.a?t.n*cells(t.a):1;
+const bytes=t=>t.a?t.n*bytes(t.a):t.p?4:t==='char'?1:t==='double'?8:4;
+const conv=(t,c)=>t==='int'?`((${c})|0)`:t==='char'?`((${c})<<24>>24)`:c;
+const BUILT={printf:'int',scanf:'int',puts:'int',putchar:'int',getchar:'int',strlen:'int',strcpy:{p:'char'},strcmp:'int',malloc:{p:'void'},free:'void',exit:'void',abs:'int',sqrt:'double',pow:'double',floor:'double',ceil:'double',fabs:'double'};
+
+function lex(src){
+  const re=/\s+|\/\/[^\n]*|\/\*[\s\S]*?\*\/|(0[xX][\da-fA-F]+|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)[fFlL]*|([A-Za-z_]\w*)|("(?:\\.|[^"\\\n])*")|('(?:\\.|[^'\\\n])+')|(<<=|>>=|\+\+|--|->|<<|>>|<=|>=|==|!=|&&|\|\||[-+*\/%&|^]=|[-+*\/%=<>!~&|^?:;,.(){}\[\]])/y;
+  const defs={NULL:'0',EXIT_SUCCESS:'0'},out=[];let line=1;
+  src=src.replace(/^[ \t]*#(.*)$/gm,(_,d)=>{
+    const m=d.match(/^\s*define\s+(\w+)(\(?)(.*)/);
+    if(m){if(m[2])throw Error('Function-like macros are not supported');defs[m[1]]=m[3].replace(/\/\/.*|\/\*.*?\*\//g,'')}
+    return ''});
+  function scan(s,depth){
+    let i=0;
+    while(i<s.length){
+      re.lastIndex=i;const m=re.exec(s);
+      if(!m)throw Error(`Line ${line}: unexpected character ${s[i]}`);
+      i=re.lastIndex;
+      const[all,num,id,str,chr,op]=m;
+      if(id&&Object.hasOwn(defs,id)&&depth<9)scan(defs[id],depth+1);
+      else if(num)out.push({k:'num',v:Number(num),f:!/^0x/i.test(num)&&/[.eE]/.test(num),line});
+      else if(id||op)out.push({k:id?'id':'op',v:all,line});
+      else if(str)out.push({k:'str',v:unq(str),line});
+      else if(chr)out.push({k:'num',v:unq(chr).charCodeAt(0),line});
+      line+=all.split('\n').length-1;
+    }
+  }
+  scan(src,0);out.push({k:'end',v:'end of file',line});return out;
+}
+
+function compile(src){
+  const T=lex(src),funcs=new Map(),data=[];let p=0,gp=1,frame=null,ret;
+  const scopes=[new Map()];
+  const fail=m=>{throw Error(`Line ${T[p].line}: ${m}`)};
+  const is=v=>T[p].k!=='str'&&T[p].v===v;
+  const eat=v=>is(v)&&!!++p;
+  const need=v=>eat(v)||fail(`expected '${v}' but found '${T[p].v}'`);
+  const name=()=>T[p].k==='id'&&!TYPES.includes(T[p].v)?T[p++].v:fail('expected a name');
+  const isType=(i=p)=>TYPES.includes(T[i].v);
+  function base(){
+    const w=[];while(isType())w.push(T[p++].v);
+    if(w.includes('struct'))fail('struct is not supported yet');
+    if(w.includes('unsigned'))fail('unsigned is not supported yet');
+    if(w.filter(x=>x==='long').length>1)fail('long long is not supported');
+    return['char','float','double','void'].find(x=>w.includes(x))||'int';
+  }
+  const stars=t=>{while(eat('*'))t={p:t};return t};
+  const lv=(a,t)=>({a,t,c:t.a?a:`M[at(${a})]`});
+  const val=(c,t='int')=>({c,t});
+  function str(s){const a=gp;data.push([a,[...s,'\0'].map(c=>c.charCodeAt(0))]);gp+=s.length+1;return a}
+  function constant(){
+    const e=ternary();let v;
+    try{v=Function('return '+e.c)()}catch{fail('expected a constant')}
+    return Number.isInteger(v)?v:fail('expected a whole-number constant');
+  }
+  function dims(t){
+    if(!eat('['))return t;
+    const n=is(']')?0:constant();need(']');
+    return{a:dims(t),n};
+  }
+  function bin(op,x,y){
+    const a=decay(x.t),b=decay(y.t),l=x.c,r=y.c;
+    if(op==='&&'||op==='||')return val(`(${l}${op}${r}?1:0)`);
+    if(/^([<>]=?|[!=]=)$/.test(op))return val(`(+(${l}${op.length>1&&'!='.includes(op[0])?op+'=':op}${r}))`);
+    if(a.p&&b.p&&op==='-')return val(`((${l}-${r})/${cells(a.p)})`);
+    if(a.p&&(op==='+'||op==='-'))return val(`(${l}${op}(${r})*${cells(a.p)})`,a);
+    if(b.p&&op==='+')return bin(op,y,x);
+    if(isF(a)||isF(b)){
+      if(!'+-*/'.includes(op))fail(`'${op}' needs whole numbers`);
+      return val(`(${l}${op}${r})`,'double');
+    }
+    if(op==='*')return val(`Math.imul(${l},${r})`);
+    if(op==='/'||op==='%')return val(`${op==='/'?'div':'mod'}(${l},${r})`);
+    return val(`((${l}${op}${r})|0)`);
+  }
+  const LEVELS=[['||'],['&&'],['|'],['^'],['&'],['==','!='],['<','>','<=','>='],['<<','>>'],['+','-'],['*','/','%']];
+  function binary(n){
+    if(n===LEVELS.length)return unary();
+    let x=binary(n+1);
+    while(T[p].k==='op'&&LEVELS[n].includes(T[p].v)){const op=T[p++].v;x=bin(op,x,binary(n+1))}
+    return x;
+  }
+  const writable=e=>e.a&&!e.t.a?e:fail('cannot assign to this expression');
+  const step=(e,op)=>`v=>${conv(e.t,bin(op,val('v',e.t),val('1')).c)}`;
+  function unary(){
+    if(is('++')||is('--')){const op=T[p++].v[0],e=writable(unary());return val(`U(${e.a},${step(e,op)})`,e.t)}
+    if(eat('-')){const e=unary();return val(isF(e.t)?`(-(${e.c}))`:`((-(${e.c}))|0)`,e.t)}
+    if(eat('+'))return unary();
+    if(eat('!'))return val(`(+!(${unary().c}))`);
+    if(eat('~'))return val(`(~(${unary().c}))`);
+    if(eat('&')){const e=unary();return e.a?val(e.a,{p:e.t}):fail('cannot take that address')}
+    if(eat('*')){const e=unary(),t=decay(e.t);return t.p?lv(e.c,t.p):fail('not a pointer')}
+    if(eat('sizeof')){
+      if(is('(')&&isType(p+1)){p++;const t=dims(stars(base()));need(')');return val(String(bytes(t)))}
+      return val(String(bytes(unary().t)));
+    }
+    if(is('(')&&isType(p+1)){p++;const t=stars(base());need(')');return val(conv(t,isF(t)?unary().c:t==='int'||t==='char'?`Math.trunc(${unary().c})`:unary().c),t)}
+    return postfix();
+  }
+  function postfix(){
+    let e=primary();
+    for(;;){
+      if(eat('[')){const i=expr();need(']');const s=bin('+',e,i);e=s.t.p?lv(s.c,s.t.p):fail('cannot index this')}
+      else if(is('++')||is('--')){const op=T[p++].v[0];writable(e);e=val(`P(${e.a},${step(e,op)})`,e.t)}
+      else return e;
+    }
+  }
+  function primary(){
+    const k=T[p];
+    if(k.k==='num'){p++;return val(String(k.v),k.f?'double':'int')}
+    if(k.k==='str'){let s='';while(T[p].k==='str')s+=T[p++].v;const n=s.length+1;return val(String(str(s)),{a:'char',n})}
+    if(eat('(')){const e=expr();need(')');return e}
+    const id=name();
+    if(eat('(')){
+      const args=[];
+      if(!eat(')')){do args.push(assign());while(eat(','));need(')')}
+      const f=funcs.get(id);
+      if(f){
+        if(args.length!==f.params.length)fail(`${id} takes ${f.params.length} argument(s)`);
+        return val(`f_${id}(${args.map((a,i)=>conv(f.params[i],a.c))})`,f.r);
+      }
+      if(!Object.hasOwn(BUILT,id))fail(`undeclared function '${id}'`);
+      return val(`B.${id}(${args.map(a=>a.c)})`,BUILT[id]);
+    }
+    for(let i=scopes.length-1;i>=0;i--){const v=scopes[i].get(id);if(v)return lv(v.a,v.t)}
+    fail(`undeclared variable '${id}'`);
+  }
+  function ternary(){
+    const c=binary(0);
+    if(!eat('?'))return c;
+    const a=expr();need(':');const b=ternary();
+    return val(`(${c.c}?${a.c}:${b.c})`,isF(a.t)||isF(b.t)?'double':decay(a.t));
+  }
+  function assign(){
+    const x=ternary();
+    if(T[p].k!=='op'||!/^([-+*\/%&|^]|<<|>>)?=$/.test(T[p].v))return x;
+    const op=T[p++].v.slice(0,-1),y=assign();writable(x);
+    return val(op?`U(${x.a},v=>${conv(x.t,bin(op,val('v',x.t),y).c)})`:`(M[at(${x.a})]=${conv(x.t,y.c)})`,x.t);
+  }
+  function expr(){let e=assign();while(eat(',')){const b=assign();e=val(`(${e.c},${b.c})`,b.t)}return e}
+  function init(t,a,out){
+    if(!t.a){out.push(`M[${a}]=${conv(t,assign().c)}`);return}
+    let i=0;
+    if(T[p].k==='str'&&t.a==='char'){for(const c of T[p++].v+'\0')out.push(`M[${a}+${i++}]=${c.charCodeAt(0)}`)}
+    else{need('{');while(!eat('}')){init(t.a,`${a}+${i++*cells(t.a)}`,out);eat(',')}}
+    if(t.n&&i>t.n+(t.a==='char'?1:0))fail('too many initializers');
+    return i;
+  }
+  function declare(b){
+    const out=[];
+    do{
+      let t=stars(b);const id=name();t=dims(t);
+      const off=frame,a=off===null?String(gp):`(fp+${off})`;
+      scopes.at(-1).set(id,{a,t});
+      if(eat('=')){
+        const list=[],n=init(t,a,list);
+        if(t.a&&!t.n)t.n=n;
+        if(t.a)out.push(`M.fill(0,${a},${a}+${cells(t)})`);
+        out.push(...list);
+      }
+      if(t.a&&!t.n)fail('array needs a size');
+      if(off===null)gp+=cells(t);else frame+=cells(t);
+    }while(eat(','));
+    need(';');return out.join(',');
+  }
+  const cond=()=>{need('(');const c=expr().c;need(')');return c};
+  function scoped(fn){scopes.push(new Map());const r=fn();scopes.pop();return r}
+  function stmt(){
+    if(is('{'))return raw();
+    const seen=scopes.flatMap(m=>[...m].map(([n,v])=>`['${n}',${v.a},${cells(v.t)},${v.t==='char'||v.t.a==='char'?1:0}]`));
+    return`trace(${T[p].line},'${fname}',[${seen}]);`+raw();
+  }
+  function raw(){
+    if(eat('{'))return scoped(()=>{let s='';while(!eat('}'))s+=stmt()+'\n';return`{\n${s}}`});
+    if(isType())return declare(base())+';';
+    if(eat(';'))return';';
+    if(eat('if')){const c=cond(),a=stmt();return`if(${c}){${a}}`+(eat('else')?`else{${stmt()}}`:'')}
+    if(eat('while')){const c=cond();return`while(${c}){tick();${stmt()}}`}
+    if(eat('do')){const s=stmt();need('while');const c=cond();need(';');return`do{tick();${s}}while(${c});`}
+    if(eat('for'))return scoped(()=>{
+      need('(');let i='',c='',n='';
+      if(isType())i=declare(base());else{if(!is(';'))i=expr().c;need(';')}
+      if(!is(';'))c=expr().c;need(';');
+      if(!is(')'))n=expr().c;need(')');
+      return`for(${i};${c};${n}){tick();${stmt()}}`});
+    if(eat('switch')){
+      const c=cond();need('{');
+      return scoped(()=>{let s='';while(!eat('}')){
+        if(eat('case')){s+=`case ${constant()}:`;need(':')}
+        else if(eat('default')){need(':');s+='default:'}
+        else s+=stmt()+'\n'}
+        return`switch(${c}){${s}}`});
+    }
+    if(eat('return')){const e=is(';')?'0':conv(ret,expr().c);need(';');return`return ${e};`}
+    if(is('break')||is('continue'))return T[p++].v+(need(';'),';');
+    const e=expr().c;need(';');return e+';';
+  }
+  let code='',fname='';const globals=[];
+  while(T[p].k!=='end'){
+    const b=base(),save=p,r=stars(b),id=name();
+    if(!eat('(')){p=save;const d=declare(b);if(d)globals.push(d+';');continue}
+    fname=id;
+    scoped(()=>{
+      const params=[],names=[];frame=0;ret=r;
+      if(is('void')&&T[p+1].v===')')p++;
+      while(!eat(')')){
+        let t=stars(base());const n=T[p].k==='id'?name():'';t=decay(dims(t));
+        params.push(t);names.push(n);eat(',');
+      }
+      const f={r,params,done:false};funcs.set(id,f);
+      if(eat(';'))return;
+      const set=names.map((n,i)=>{scopes.at(-1).set(n,{a:`(fp+${frame})`,t:params[i]});return`M[fp+${frame++}]=a${i};`}).join('');
+      if(!is('{'))fail("expected '{'");
+      const body=stmt();f.done=true;
+      code+=`function f_${id}(${names.map((_,i)=>'a'+i)}){const fp=enter(${frame});try{${set}\n${body}\nreturn 0}finally{leave(fp)}}\n`;
+    });
+    frame=null;
+  }
+  for(const[n,f]of funcs)if(!f.done)fail(`function '${n}' has no body`);
+  if(!funcs.has('main'))fail('there is no main function');
+  return{data,js:`const{M,at,tick,U,P,div,mod,enter,leave,B,trace}=R;\n${code}${globals.join('\n')}\nreturn f_main(${funcs.get('main').params.map(()=>0)});`};
+}
+
+function runtime(lines,eof,write){
+  let input="",line=0;
+  const more=()=>{if(line<lines.length){const l=lines[line++]+"\n";input+=l;write(l);return true}if(eof)return false;throw{need:true}};
+  const SIZE=1e6,HEAP=5e5,M=new Array(SIZE).fill(0);
+  let sp=1e5,hp=HEAP,depth=0,steps=0,pos=0,printed=0;
+  const die=m=>{throw Error(m)};
+  const out=s=>{printed+=s.length;if(printed>1e5)die('Output limit reached');write(s)};
+  const at=a=>a>0&&a<SIZE&&Number.isInteger(a)?a:die('Segmentation fault: invalid memory access');
+  const get=a=>{let s='';while(M[at(a)])s+=String.fromCharCode(M[a++]);return s};
+  const put=(a,s)=>{[...s,'\0'].forEach((c,i)=>M[at(a+i)]=c.charCodeAt(0));return a};
+  const read=re=>{re.lastIndex=pos;const m=re.exec(input);if(m)pos=re.lastIndex;return m&&m[1]};
+  function printf(f,...args){
+    const s=get(f).replace(/%([-+ 0#]*)(\*|\d*)(?:\.(\d+))?[lh]*([dicsfxXeg%])/g,(_,fl,w,pr,c)=>{
+      if(c==='%')return'%';
+      if(w==='*')w=args.shift();
+      let v=args.shift();if(v===undefined)die('printf: missing argument');
+      if(c==='c')v=String.fromCharCode(v&255);
+      else if(c==='s'){v=get(v);if(pr!==undefined)v=v.slice(0,+pr)}
+      else if(c==='f')v=v.toFixed(pr===undefined?6:+pr);
+      else if(c==='e')v=v.toExponential(pr===undefined?6:+pr);
+      else if(c==='g')v=String(+v.toPrecision(+pr||6));
+      else if(c==='x'||c==='X'){v=(v>>>0).toString(16);if(c==='X')v=v.toUpperCase()}
+      else v=String(Math.trunc(v));
+      if(fl.includes('+')&&/[dif]/.test(c)&&v[0]!=='-')v='+'+v;
+      if(fl.includes('-'))return v.padEnd(+w);
+      if(fl.includes('0')){const sign=/^[+-]/.test(v)?v[0]:'';return sign+v.slice(sign.length).padStart(w-sign.length,'0')}
+      return v.padStart(+w);
+    });
+    out(s);return s.length;
+  }
+  function scanf(f,...args){
+    let n=0;
+    for(const[t,c]of get(f).matchAll(/%l?([difcs])|\s+|[^]/g)){
+      if(!c){if(/\s/.test(t))read(/(\s*)/y);else if(input[pos]===t)pos++;else break;continue}
+      if(c==='c'){if(pos>=input.length)more()}else while(!/\S/.test(input.slice(pos))&&more());
+      const v=read(c==='c'?/([^])/y:c==='s'?/\s*(\S+)/y:c==='f'?/\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/y:/\s*([+-]?\d+)/y);
+      if(v===null)break;
+      const a=args.shift();
+      if(c==='s')put(a,v);else M[at(a)]=c==='c'?v.charCodeAt(0):c==='f'?+v:v|0;
+      n++;
+    }
+    return n||(pos>=input.length?-1:0);
+  }
+  return{M,at,depth:()=>depth,
+    tick(){if(++steps>2e7)die('Stopped: possible infinite loop')},
+    U:(a,f)=>M[at(a)]=f(M[a]),
+    P:(a,f)=>{const old=M[at(a)];M[a]=f(old);return old},
+    div:(a,b)=>b?(a/b)|0:die('Division by zero'),
+    mod:(a,b)=>b?(a%b)|0:die('Division by zero'),
+    enter(n){const fp=sp;sp+=n;if(sp>=HEAP||++depth>2000)die('Stack overflow');M.fill(0,fp,sp);return fp},
+    leave(fp){sp=fp;depth--},
+    B:{printf,scanf,
+      puts:a=>(out(get(a)+'\n'),0),
+      putchar:c=>(out(String.fromCharCode(c&255)),c),
+      getchar:()=>(pos<input.length||more())?input.charCodeAt(pos++):-1,
+      strlen:a=>get(a).length,
+      strcpy:(d,s)=>put(d,get(s)),
+      strcmp:(a,b)=>{const x=get(a),y=get(b);return x<y?-1:x>y?1:0},
+      malloc:n=>{if(n<0||hp+n>=SIZE)return 0;const a=hp;hp+=n||1;return a},
+      free:()=>0,
+      exit:code=>{throw{exit:code}},
+      abs:Math.abs,fabs:Math.abs,sqrt:Math.sqrt,pow:Math.pow,floor:Math.floor,ceil:Math.ceil}};
+}
+
+const EX0={
+'Stack (push and pop)':String.raw`#include <stdio.h>
+#define MAX 5
+
+int stack[MAX];
+int top = -1;
+
+void push(int x) {
+    stack[++top] = x;
+}
+
+int pop() {
+    return stack[top--];
+}
+
+int main() {
+    push(10);
+    push(20);
+    push(30);
+    printf("Popped %d\n", pop());
+    printf("Popped %d\n", pop());
+    return 0;
+}
+`};
+const EX={
+'Factorial (scanf, recursion)':String.raw`#include <stdio.h>
+
+int fact(int n) {
+    return n <= 1 ? 1 : n * fact(n - 1);
+}
+
+int main() {
+    int n;
+    scanf("%d", &n);
+    for (int i = 1; i <= n; i++)
+        printf("%d! = %d\n", i, fact(i));
+    return 0;
+}
+`,
+'Bubble sort (arrays, pointers)':String.raw`#include <stdio.h>
+#define N 6
+
+void swap(int *a, int *b) {
+    int t = *a; *a = *b; *b = t;
+}
+
+int main() {
+    int v[N] = {42, 7, 19, 3, 88, 1};
+    for (int i = 0; i < N - 1; i++)
+        for (int j = 0; j < N - 1 - i; j++)
+            if (v[j] > v[j + 1]) swap(&v[j], &v[j + 1]);
+    for (int i = 0; i < N; i++) printf("%d ", v[i]);
+    printf("\n");
+    return 0;
+}
+`};
+
+const $=id=>document.getElementById(id);
+Object.assign(EX,EX0);
+for(const k in EX)$('ex').add(new Option(k));
+let lines=[],eof=false,program=null;
+function execute(){
+  let text='',state='finished';
+  try{
+    const R=runtime(lines,eof,s=>text+=s);
+    trail=[];
+    R.trace=(n,fn,v)=>{if(trail.length<3000)trail.push({n,fn,d:R.depth(),len:text.length,v:v.map(([k,a,c,ch])=>({k,a,c,ch,x:R.M.slice(a,a+Math.min(c,40))}))})};
+    for(const[a,v]of program.data)v.forEach((c,i)=>R.M[a+i]=c);
+    const code=new Function('R',program.js)(R);
+    text+=`\n[Program finished with exit code ${code}]`;
+  }catch(e){
+    if(e.need)state='waiting for input';
+    else if(e.exit!==undefined)text+=`\n[Program finished with exit code ${e.exit}]`;
+    else{state='stopped with an error';text+=`\n${e instanceof RangeError?'Stack overflow':e.message}`}
+  }
+  show(text,state);
+  full=text;pause();go(state==='waiting for input'?trail.length-1:0);
+}
+const REASONS=[
+  [/expected ';'/,'A semicolon is missing, usually at the end of the line before this one.'],
+  [/expected '[)\]}]'/,'A closing bracket is missing.'],
+  [/undeclared variable/,'This name is used before it is declared. Check the spelling, or declare it with a type such as int.'],
+  [/undeclared function/,'The function is not defined above this line, or this compiler does not include it.'],
+  [/not supported/,'This is valid C, but this compiler does not support it.'],
+  [/end of file/,'The code ends too early. A closing brace } is probably missing.'],
+  [/unexpected character/,'There is a symbol here that C does not allow, or a quote that was never closed.'],
+  [/no main/,'Every C program needs a main function, where it starts running.'],
+  [/Division by zero/,'A number was divided by zero. Check the divisor before dividing.'],
+  [/Segmentation/,'The program used memory it should not, often an array index out of range or a bad pointer.'],
+  [/Stack overflow/,'Functions kept calling each other too deeply. Check that the recursion has a stopping case.'],
+  [/infinite loop/,'A loop ran too many times. Check that its condition eventually becomes false.'],
+  [/Output limit/,'The program printed too much, often because a loop never ends.']];
+function explain(text,state){
+  const bad=state.includes('error');
+  document.body.classList.toggle('red',bad);
+  document.body.classList.toggle('green',!bad);
+  $('why').hidden=!bad;
+  if(!bad)return;
+  const msg=text.trim().split('\n').pop(),last=trail.at(-1);
+  const found=REASONS.find(r=>r[0].test(msg));
+  $('why').textContent=`Error: ${msg}${state!=='compile error'&&last?` (near line ${last.n})`:''}\nReason: ${found?found[1]:'Check the code at the line shown in the message.'}`;
+}
+function show(text,state){
+  explain(text,state);
+  $('out').textContent=text;
+  $('status').textContent=`(${state})`;
+  const wait=state==='waiting for input';
+  $('form').classList.toggle('wait',wait);
+  if(wait)$('in').focus();
+  $('term').scrollTop=1e6;
+}
+function run(){
+  document.body.classList.add('green');
+  lines=[];eof=false;$('js').textContent='';
+  try{program=compile($('src').value);$('js').textContent=program.js}
+  catch(e){program=null;trail=[];go(0);return show(e.message,'compile error')}
+  execute();
+}
+let trail=[],full='',at_=0,timer=null;
+const el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text;e.className=cls||'';return e};
+function pause(){clearInterval(timer);timer=null;$('play').textContent='Play'}
+function go(i){
+  at_=Math.max(0,Math.min(i,trail.length-1));
+  const t=trail[at_],old=trail[at_-1];
+  $('pos').max=Math.max(0,trail.length-1);$('pos').value=at_;
+  $('view').replaceChildren(...$('src').value.split('\n').map((l,j)=>Object.assign(el('div',l,t&&t.n===j+1?'on':''),{title:'Line '+(j+1)})).map((d,j)=>(d.dataset.line=j+1,d)));
+  $('vars').replaceChildren();$('sofar').textContent='';
+  if(!t){$('info').textContent='No steps to show yet.';return}
+  $('info').textContent=`Step ${at_+1} of ${trail.length}: about to run line number ${t.n} in ${t.fn}(), call depth ${t.d}`;
+  const line=$('view').children[t.n-1];if(line)$('view').scrollTop=line.offsetTop-100;
+  // an array next to a variable called top is drawn as a stack
+  const top=t.v.find(v=>v.k.toLowerCase()==='top');
+  const arr=top&&t.v.find(v=>v.c>1&&!v.ch);
+  if(arr){
+    const n=top.x[0],box=el('div','','stack');box.append(el('div',`${arr.k} (top = ${n})`));
+    for(let j=arr.x.length-1;j>=0;j--)box.append(el('div',j<=n?String(arr.x[j]):'empty','slot'+(j<=n?' used':'')+(j===n?' mark':'')));
+    $('vars').append(box);
+  }
+  for(const v of t.v){
+    if(v===arr)continue;
+    const box=el('div','','var'),prev=old&&old.v.find(o=>o.k===v.k&&o.a===v.a);
+    box.append(el('div',v.c>1?`${v.k} (array of ${v.c})`:v.k));
+    v.x.forEach((x,j)=>box.append(el('span',v.ch?(x?String.fromCharCode(x):'\\0'):+x.toFixed(4),'cell'+(old&&(!prev||prev.x[j]!==x)?' new':''))));
+    $('vars').append(box);
+  }
+  $('sofar').textContent='Output so far:\n'+full.slice(0,t.len);
+}
+$('back').onclick=()=>{pause();go(at_-1)};
+$('next').onclick=()=>{pause();go(at_+1)};
+$('pos').oninput=()=>{pause();go(+$('pos').value)};
+$('play').onclick=()=>{
+  if(timer)return pause();
+  if(at_>=trail.length-1)go(0);
+  $('play').textContent='Pause';
+  timer=setInterval(()=>at_<trail.length-1?go(at_+1):pause(),700);
+};
+let size=14;
+const resize=d=>{size=Math.max(10,Math.min(32,size+d));document.body.style.setProperty('--fs',size+'px');$('src').dispatchEvent(new Event('scroll'))};
+$('smaller').onclick=()=>resize(-2);
+$('bigger').onclick=()=>resize(2);
+$('term').onclick=()=>{if(!String(getSelection()))$('in').focus()};
+const waiting=()=>program&&$('form').classList.contains('wait');
+$('run').onclick=$('run2').onclick=run;
+$('form').onsubmit=e=>{e.preventDefault();if(waiting()){lines.push($('in').value);$('in').value='';execute()}};
+$('eof').onclick=()=>{if(waiting()){eof=true;execute()}};
+const HL=/(\/\/.*|\/\*[\s\S]*?(?:\*\/|$))|("(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?|<\w+\.h>)|(\b\d[\w.]*)|(\b(?:int|char|float|double|void|long|short|signed|unsigned|const|static|struct|sizeof)\b)|(#\w+|\b(?:if|else|for|while|do|switch|case|default|break|continue|return)\b)|([A-Za-z_]\w*(?=\s*\())|([A-Za-z_]\w*)/g;
+const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+function paint(){
+  const src=$('src').value;let h='',last=0;
+  for(const m of src.matchAll(HL)){
+    const g=m.slice(1).findIndex(x=>x!==undefined);
+    h+=esc(src.slice(last,m.index))+`<span class="${'csntkfv'[g]}">${esc(m[0])}</span>`;
+    last=m.index+m[0].length;
+  }
+  $('hl').innerHTML=h+esc(src.slice(last))+'\n';
+}
+const number=()=>{document.body.classList.remove('red','green');$('why').hidden=true;paint();$('nums').textContent=$('src').value.split('\n').map((_,i)=>i+1).join('\n')};
+$('src').oninput=number;
+$('src').onscroll=()=>{const e=$('src');$('nums').scrollTop=e.scrollTop;$('hl').style.transform=`translate(${-e.scrollLeft}px,${-e.scrollTop}px)`};
+$('ex').onchange=()=>{$('src').value=EX[$('ex').value];number()};
+$('ex').onchange();
+$('src').onkeydown=e=>{
+  if(e.key==='Tab'&&!e.shiftKey){e.preventDefault();e.target.setRangeText('    ',e.target.selectionStart,e.target.selectionEnd,'end');number()}
+};
+onkeydown=e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();run()}};
+const flash=(b,t)=>{const o=b.dataset.label||(b.dataset.label=b.textContent);b.textContent=t;setTimeout(()=>b.textContent=o,1500)};
+document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{
+  const e=$(b.dataset.copy),text=e.value??e.textContent;
+  try{await navigator.clipboard.writeText(text);flash(b,'Copied')}
+  catch{const t=document.createElement('textarea');t.value=text;document.body.append(t);t.select();const ok=document.execCommand('copy');t.remove();flash(b,ok?'Copied':'Copy failed')}
+});
+document.querySelectorAll('[data-paste]').forEach(b=>b.onclick=async()=>{
+  const e=$(b.dataset.paste);
+  try{
+    const text=await navigator.clipboard.readText();
+    e.focus();e.setRangeText(text.replace(/\r/g,''),e.selectionStart,e.selectionEnd,'end');
+    if(e.id==='src')number();
+  }catch{e.focus();flash(b,'Press Ctrl+V')}
+});
+document.querySelectorAll('.glass').forEach(g=>g.onpointermove=e=>{const r=g.getBoundingClientRect();g.style.setProperty('--x',e.clientX-r.left+'px');g.style.setProperty('--y',e.clientY-r.top+'px')});
+</script>
+</body>
+</html>
