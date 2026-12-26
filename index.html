@@ -575,6 +575,45 @@ const resize=d=>{size=Math.max(10,Math.min(32,size+d));document.body.style.setPr
 $('smaller').onclick=()=>resize(-2);
 $('bigger').onclick=()=>resize(2);
 $('term').onclick=()=>{if(!String(getSelection()))$('in').focus()};
+function format(code){
+  const open=[];let extra=0;
+  return code.split('\n').map(line=>{
+    const t=line.trim();
+    const bare=t.replace(/"(\\.|[^"\\])*"|'(\\.|[^'\\])*'/g,'0').replace(/\/\/.*|\/\*.*?\*\//g,'').trim();
+    const base=open.length?open.at(-1)+1:0;
+    const depth=t[0]==='}'?open.pop()??0:base+(t[0]==='{'?Math.max(extra-1,0):extra);
+    for(const c of bare.slice(t[0]==='}'?1:0))if(c==='{')open.push(depth);else if(c==='}')open.pop();
+    if(bare)extra=/^(\}\s*)?((else\s+)?(if|for|while)\s*\(.*\)|else|do)$/.test(bare)?extra+1:0;
+    return t?'    '.repeat(depth)+t:'';
+  }).join('\n');
+}
+const indentOf=code=>format(code).split('\n').at(-1).match(/^ */)[0];
+const insert=t=>document.execCommand('insertText',false,t);
+$('src').addEventListener('keydown',e=>{
+  const a=e.target,v=a.value,i=a.selectionStart,before=v.slice(0,i);
+  if(e.key==='Enter'&&!e.ctrlKey&&!e.metaKey){
+    e.preventDefault();
+    const pad=indentOf(before+'\nx');
+    if(/\{\s*$/.test(before)&&v[a.selectionEnd]==='}'){
+      insert('\n'+pad+'\n'+indentOf(before+'\n}'));
+      a.selectionStart=a.selectionEnd=i+1+pad.length;
+    }else insert('\n'+pad);
+  }else if(e.key==='}'&&/(^|\n)[ \t]*$/.test(before)){
+    e.preventDefault();
+    const start=before.lastIndexOf('\n')+1;
+    a.selectionStart=start;
+    insert(indentOf(v.slice(0,start)+'}')+'}');
+  }
+});
+function paste(text){
+  const a=$('src');a.focus();insert(text.replace(/\r/g,''));
+  const row=a.value.slice(0,a.selectionStart).split('\n').length,neat=format(a.value);
+  if(neat!==a.value){
+    a.select();insert(neat);
+    a.selectionStart=a.selectionEnd=neat.split('\n').slice(0,row).join('\n').length;
+  }
+}
+$('src').addEventListener('paste',e=>{e.preventDefault();paste(e.clipboardData.getData('text'))});
 const waiting=()=>program&&$('form').classList.contains('wait');
 $('run').onclick=$('run2').onclick=run;
 $('form').onsubmit=e=>{e.preventDefault();if(waiting()){lines.push($('in').value);$('in').value='';execute()}};
@@ -609,6 +648,7 @@ document.querySelectorAll('[data-paste]').forEach(b=>b.onclick=async()=>{
   const e=$(b.dataset.paste);
   try{
     const text=await navigator.clipboard.readText();
+    if(e.id==='src')return paste(text);
     e.focus();e.setRangeText(text.replace(/\r/g,''),e.selectionStart,e.selectionEnd,'end');
     if(e.id==='src')number();
   }catch{e.focus();flash(b,'Press Ctrl+V')}
